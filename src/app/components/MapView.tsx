@@ -1,68 +1,295 @@
-export function MapView() {
+import { useState, useMemo, useEffect, useRef } from "react";
+import {
+  MapContainer,
+  TileLayer,
+  Polyline,
+  Marker,
+  Popup,
+} from "react-leaflet";
+import L from "leaflet";
+import { SessionPoint } from "../../services/firebase";
+import { Slider } from "../components/ui/slider";
+
+interface MapViewProps {
+  points: SessionPoint[];
+}
+
+// Fix for default marker icons in React Leaflet
+delete (L.Icon.Default.prototype as any)._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl:
+    "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png",
+  iconUrl:
+    "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png",
+  shadowUrl:
+    "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png",
+});
+
+// Custom marker icons
+const createCustomIcon = (color: string) => {
+  return L.divIcon({
+    className: "custom-marker",
+    html: `<div style="background-color: ${color}; width: 16px; height: 16px; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.3);"></div>`,
+    iconSize: [16, 16],
+    iconAnchor: [8, 8],
+  });
+};
+
+const startIcon = createCustomIcon("#10b981");
+const endIcon = createCustomIcon("#ef4444");
+const currentIcon = createCustomIcon("#f59e0b");
+
+export function MapView({ points }: MapViewProps) {
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const mapRef = useRef<L.Map | null>(null);
+
+  const { center, pathCoordinates, hasValidData } = useMemo(() => {
+    if (!points || points.length === 0) {
+      return {
+        center: [51.505, -0.09] as [number, number], // Default to London
+        pathCoordinates: [],
+        hasValidData: false,
+      };
+    }
+
+    // Filter out points with invalid coordinates
+    const validPoints = points.filter(
+      (p) =>
+        p &&
+        typeof p.lat === "number" &&
+        typeof p.lon === "number" &&
+        !isNaN(p.lat) &&
+        !isNaN(p.lon) &&
+        p.lat >= -90 &&
+        p.lat <= 90 &&
+        p.lon >= -180 &&
+        p.lon <= 180,
+    );
+
+    if (validPoints.length === 0) {
+      console.warn("No valid points found with lat/lng coordinates");
+      return {
+        center: [51.505, -0.09] as [number, number],
+        pathCoordinates: [],
+        hasValidData: false,
+      };
+    }
+
+    // Convert points to Leaflet format
+    const pathCoordinates: [number, number][] = validPoints.map((p) => [
+      p.lat,
+      p.lon,
+    ]);
+
+    // Calculate center
+    const lats = validPoints.map((p) => p.lat);
+    const lngs = validPoints.map((p) => p.lon);
+    const center: [number, number] = [
+      (Math.min(...lats) + Math.max(...lats)) / 2,
+      (Math.min(...lngs) + Math.max(...lngs)) / 2,
+    ];
+
+    return { center, pathCoordinates, hasValidData: true };
+  }, [points]);
+
+  // Fit bounds when points change
+  useEffect(() => {
+    if (mapRef.current && pathCoordinates.length > 0) {
+      const bounds = L.latLngBounds(pathCoordinates);
+      mapRef.current.fitBounds(bounds, { padding: [50, 50] });
+    }
+  }, [pathCoordinates]);
+
+  const currentPoint = points[currentIndex];
+  const currentCoords: [number, number] | null = currentPoint
+    ? [currentPoint.lat, currentPoint.lon]
+    : null;
+
+  const formatSpeed = (metersPerSecond: number | undefined): string => {
+    if (!metersPerSecond) return "0";
+    return (metersPerSecond * 3.6).toFixed(1);
+  };
+
+  const formatDuration = (currentTime: any): string => {
+    if (!currentTime || points.length === 0) return "0s";
+
+    const startTime = points[0].time;
+    const currentTimeMs =
+      typeof currentTime === "number"
+        ? currentTime
+        : typeof currentTime === "object" &&
+            typeof (currentTime as any).toDate === "function"
+          ? (currentTime as any).toDate().getTime()
+          : new Date(currentTime).getTime();
+    const startTimeMs =
+      typeof startTime === "number"
+        ? startTime
+        : typeof startTime === "object" &&
+            typeof (startTime as any).toDate === "function"
+          ? (startTime as any).toDate().getTime()
+          : new Date(startTime).getTime();
+
+    const durationMs = currentTimeMs - startTimeMs;
+    const totalSeconds = Math.floor(durationMs / 1000);
+
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+
+    if (hours > 0) {
+      return `${hours}h ${minutes}m ${seconds}s`;
+    } else if (minutes > 0) {
+      return `${minutes}m ${seconds}s`;
+    } else {
+      return `${seconds}s`;
+    }
+  };
+
+  if (!points || points.length === 0) {
+    return (
+      <div className="relative w-full h-full bg-gradient-to-br from-blue-50 to-green-50 rounded-lg overflow-hidden border border-gray-200 flex items-center justify-center">
+        <p className="text-gray-500">No track data available</p>
+      </div>
+    );
+  }
+
   return (
-    <div className="relative w-full h-full bg-gradient-to-br from-blue-50 to-green-50 rounded-lg overflow-hidden border border-gray-200">
-      {/* Map placeholder with decorative elements */}
-      <div className="absolute inset-0 flex items-center justify-center">
-        <svg className="w-full h-full opacity-20" viewBox="0 0 800 600" preserveAspectRatio="none">
-          {/* Grid pattern */}
-          <defs>
-            <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-              <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#94a3b8" strokeWidth="0.5"/>
-            </pattern>
-          </defs>
-          <rect width="800" height="600" fill="url(#grid)" />
-        </svg>
+    <div className="relative w-full h-full rounded-lg overflow-hidden border border-gray-200 flex flex-col">
+      {/* Map Container */}
+      <div className="flex-1 relative">
+        <MapContainer
+          center={center}
+          zoom={15}
+          className="w-full h-full"
+          ref={mapRef}
+        >
+          <TileLayer
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          />
+
+          {/* Track path */}
+          {pathCoordinates.length > 0 && (
+            <Polyline
+              positions={pathCoordinates}
+              pathOptions={{
+                color: "#3b82f6",
+                weight: 3,
+                opacity: 0.8,
+              }}
+            />
+          )}
+
+          {/* Start marker */}
+          {pathCoordinates.length > 0 && (
+            <Marker position={pathCoordinates[0]} icon={startIcon}>
+              <Popup>Start</Popup>
+            </Marker>
+          )}
+
+          {/* End marker */}
+          {pathCoordinates.length > 1 && (
+            <Marker
+              position={pathCoordinates[pathCoordinates.length - 1]}
+              icon={endIcon}
+            >
+              <Popup>End</Popup>
+            </Marker>
+          )}
+
+          {/* Current position marker */}
+          {currentCoords && (
+            <Marker position={currentCoords} icon={currentIcon}>
+              <Popup>
+                <div className="text-xs">
+                  <div>
+                    <strong>Point:</strong> {currentIndex + 1} / {points.length}
+                  </div>
+                  <div>
+                    <strong>Speed:</strong> {formatSpeed(currentPoint.speed)}{" "}
+                    km/h
+                  </div>
+                  {currentPoint.elevation !== undefined && (
+                    <div>
+                      <strong>Elevation:</strong>{" "}
+                      {currentPoint.elevation.toFixed(1)} m
+                    </div>
+                  )}
+                </div>
+              </Popup>
+            </Marker>
+          )}
+        </MapContainer>
+
+        {/* Legend */}
+        <div className="absolute bottom-4 left-4 bg-white/95 backdrop-blur-sm rounded-lg p-3 shadow-md z-[1000]">
+          <div className="flex gap-4 text-xs">
+            <div className="flex items-center gap-1.5">
+              <div className="size-3 rounded-full bg-green-500"></div>
+              <span className="text-gray-700">Start</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <div className="size-3 rounded-full bg-amber-500"></div>
+              <span className="text-gray-700">Current</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <div className="size-3 rounded-full bg-red-500"></div>
+              <span className="text-gray-700">End</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Current Point Info */}
+        {currentPoint && (
+          <div className="absolute top-4 left-4 bg-white/95 backdrop-blur-sm rounded-lg p-3 shadow-md max-w-xs z-[1000]">
+            <div className="text-xs space-y-1">
+              <div className="flex justify-between gap-4">
+                <span className="text-gray-600">Point:</span>
+                <span className="font-semibold text-gray-900">
+                  {currentIndex + 1} / {points.length}
+                </span>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-gray-600">Speed:</span>
+                <span className="font-semibold text-gray-900">
+                  {formatSpeed(currentPoint.speed)} km/h
+                </span>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-gray-600">Duration:</span>
+                <span className="font-semibold text-gray-900">
+                  {formatDuration(currentPoint.time)}
+                </span>
+              </div>
+              {currentPoint.elevation !== undefined && (
+                <div className="flex justify-between gap-4">
+                  <span className="text-gray-600">Elevation:</span>
+                  <span className="font-semibold text-gray-900">
+                    {currentPoint.elevation.toFixed(1)} m
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
-      
-      {/* Track path visualization */}
-      <svg className="absolute inset-0 w-full h-full" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid meet">
-        <path
-          d="M 100 400 Q 200 300 300 350 T 500 280 T 700 250"
-          fill="none"
-          stroke="#3b82f6"
-          strokeWidth="4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        {/* Start marker */}
-        <circle cx="100" cy="400" r="8" fill="#10b981" stroke="white" strokeWidth="2" />
-        {/* End marker */}
-        <circle cx="700" cy="250" r="8" fill="#ef4444" stroke="white" strokeWidth="2" />
-        
-        {/* Waypoint markers */}
-        <circle cx="300" cy="350" r="5" fill="#3b82f6" opacity="0.6" />
-        <circle cx="500" cy="280" r="5" fill="#3b82f6" opacity="0.6" />
-      </svg>
-      
-      {/* Map controls overlay */}
-      <div className="absolute top-4 right-4 flex flex-col gap-2">
-        <button className="bg-white p-2 rounded-lg shadow-md hover:bg-gray-50 transition-colors">
-          <svg className="size-5 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-          </svg>
-        </button>
-        <button className="bg-white p-2 rounded-lg shadow-md hover:bg-gray-50 transition-colors">
-          <svg className="size-5 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
-          </svg>
-        </button>
-      </div>
-      
-      {/* Legend */}
-      <div className="absolute bottom-4 left-4 bg-white/95 backdrop-blur-sm rounded-lg p-3 shadow-md">
-        <div className="flex gap-4 text-xs">
-          <div className="flex items-center gap-1.5">
-            <div className="size-3 rounded-full bg-green-500"></div>
-            <span className="text-gray-700">Start</span>
+
+      {/* Slider Control */}
+      <div className="bg-white/95 backdrop-blur-sm border-t border-gray-200 p-4">
+        <div className="space-y-2">
+          <div className="flex justify-between text-xs text-gray-600">
+            <span>Track Progress</span>
+            <span>
+              {currentIndex + 1} / {points.length}
+            </span>
           </div>
-          <div className="flex items-center gap-1.5">
-            <div className="size-3 rounded-full bg-red-500"></div>
-            <span className="text-gray-700">End</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <div className="h-0.5 w-4 bg-blue-500"></div>
-            <span className="text-gray-700">Track</span>
-          </div>
+          <Slider
+            value={[currentIndex]}
+            onValueChange={(value) => setCurrentIndex(value[0])}
+            max={points.length - 1}
+            step={1}
+            className="w-full"
+          />
         </div>
       </div>
     </div>

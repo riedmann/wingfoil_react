@@ -1,4 +1,4 @@
-import { MapPin, Calendar, TrendingUp } from 'lucide-react';
+import { MapPin, Calendar, TrendingUp } from "lucide-react";
 
 interface TrackCardProps {
   name: string;
@@ -8,7 +8,13 @@ interface TrackCardProps {
   elevation: string;
 }
 
-export function TrackCard({ name, date, distance, duration, elevation }: TrackCardProps) {
+export function TrackCard({
+  name,
+  date,
+  distance,
+  duration,
+  elevation,
+}: TrackCardProps) {
   return (
     <div className="bg-white rounded-lg p-5 shadow-sm border border-gray-200 hover:shadow-md transition-all cursor-pointer hover:border-blue-300">
       <div className="flex items-start justify-between mb-3">

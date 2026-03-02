@@ -95,15 +95,15 @@ export interface Session {
 
 export interface SessionPoint {
   id?: string;
-  sessionId: string;
-  userId: string;
-  latitude: number;
-  longitude: number;
+  sessionId?: string;
+  userId?: string;
+  lat: number;
+  lon: number;
   elevation?: number; // in meters
-  timestamp: Timestamp;
+  time: number; // timestamp in ms or Timestamp
   speed?: number; // in m/s
   accuracy?: number; // in meters
-  index: number; // order of the point in the track
+  index?: number; // order of the point in the track
 }
 
 // Collection references
@@ -216,8 +216,14 @@ export async function getSessionPoints(
   }
 
   const pointsData = pointsDocSnap.data();
-  // Assuming the points are stored as an array in the document
-  return (pointsData?.points || []) as SessionPoint[];
+  const points = pointsData?.points || [];
+
+  // Log first point to verify structure
+  if (points.length > 0) {
+    console.log("First point structure:", points[0]);
+  }
+
+  return points as SessionPoint[];
 }
 
 export async function addSessionPoint(

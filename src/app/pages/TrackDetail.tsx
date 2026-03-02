@@ -273,15 +273,10 @@ export function TrackDetail() {
         </div>
 
         {/* Map and Elevation */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+        <div className="">
           {/* Map View */}
           <div className="lg:col-span-2 h-[400px]">
-            <MapView />
-          </div>
-
-          {/* Elevation Chart */}
-          <div className="h-[400px]">
-            <ElevationChart />
+            <MapView points={points} />
           </div>
         </div>
 
