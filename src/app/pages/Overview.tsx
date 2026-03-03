@@ -294,9 +294,9 @@ export function Overview() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="h-screen bg-gray-50 flex flex-col">
       {/* Header */}
-      <header className="bg-white border-b border-gray-200 sticky top-0 z-10">
+      <header className="bg-white border-b border-gray-200 flex-shrink-0">
         <div className="max-w-7xl mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -342,9 +342,9 @@ export function Overview() {
       </header>
 
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-6 py-6">
+      <main className=" px-6 py-6 flex-1 flex flex-col overflow-hidden">
         {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 flex-shrink-0">
           <StatCard
             icon={MapPin}
             iconColor="blue"
@@ -367,7 +367,7 @@ export function Overview() {
         </div>
 
         {/* Search and Filter */}
-        <div className="bg-white rounded-lg p-4 border border-gray-200 mb-6">
+        <div className="bg-white rounded-lg p-4 border border-gray-200 mb-6 flex-shrink-0">
           <div className="flex flex-col sm:flex-row gap-3">
             <div className="flex-1 relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-5 text-gray-400" />
@@ -411,30 +411,32 @@ export function Overview() {
           </div>
         </div>
 
-        {/* Tracks List */}
-        <div className="grid gap-3">
-          {loading ? (
-            <div className="text-center py-12">
-              <p className="text-gray-500">Loading sessions...</p>
-            </div>
-          ) : filteredSessions.length === 0 ? (
-            <div className="text-center py-12">
-              <p className="text-gray-500">
-                No sessions found{searchQuery && " matching your search"}.
-              </p>
-            </div>
-          ) : (
-            filteredSessions.map((session) => (
-              <TrackListItem
-                key={session.id}
-                session={session}
-                sortedBy={sortBy}
-                onClick={() => navigate("/track/" + session.id)}
-                onDelete={() => session.id && handleDeleteSession(session.id)}
-                deleting={deletingSessionId === session.id}
-              />
-            ))
-          )}
+        {/* Tracks List - Scrollable */}
+        <div className="flex-1 overflow-auto">
+          <div className="grid gap-3 pb-6">
+            {loading ? (
+              <div className="text-center py-12">
+                <p className="text-gray-500">Loading sessions...</p>
+              </div>
+            ) : filteredSessions.length === 0 ? (
+              <div className="text-center py-12">
+                <p className="text-gray-500">
+                  No sessions found{searchQuery && " matching your search"}.
+                </p>
+              </div>
+            ) : (
+              filteredSessions.map((session) => (
+                <TrackListItem
+                  key={session.id}
+                  session={session}
+                  sortedBy={sortBy}
+                  onClick={() => navigate("/track/" + session.id)}
+                  onDelete={() => session.id && handleDeleteSession(session.id)}
+                  deleting={deletingSessionId === session.id}
+                />
+              ))
+            )}
+          </div>
         </div>
       </main>
 

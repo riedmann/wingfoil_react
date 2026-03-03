@@ -115,6 +115,8 @@ async function storeAnalysisData(data: any, userId: string): Promise<string> {
             flyingJibePercentage:
               data.statistics.maneuvers.flyingJibePercentage,
             jibes: data.statistics.maneuvers.jibes,
+            jibesList: data.statistics.maneuvers.jibesList,
+            tacksList: data.statistics.maneuvers.tacksList,
           }
         : undefined,
     },

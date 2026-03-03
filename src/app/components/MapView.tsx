@@ -10,8 +10,22 @@ import L from "leaflet";
 import { SessionPoint } from "../../services/firebase";
 import { Slider } from "../components/ui/slider";
 
+interface Jibe {
+  type: string;
+  startIndex: number;
+  endIndex: number;
+  startTime: string;
+  endTime: string;
+  durationSeconds: number;
+  angleChange: number;
+  minSpeed: number;
+  maxSpeed: number;
+  avgSpeed: number;
+}
+
 interface MapViewProps {
   points: SessionPoint[];
+  jibes?: Jibe[];
 }
 
 // Fix for default marker icons in React Leaflet
@@ -38,8 +52,10 @@ const createCustomIcon = (color: string) => {
 const startIcon = createCustomIcon("#10b981");
 const endIcon = createCustomIcon("#ef4444");
 const currentIcon = createCustomIcon("#f59e0b");
+const jibeIcon = createCustomIcon("#8b5cf6"); // Purple for jibes
+const flyingJibeIcon = createCustomIcon("#ec4899"); // Pink for flying jibes
 
-export function MapView({ points: rawPoints }: MapViewProps) {
+export function MapView({ points: rawPoints, jibes = [] }: MapViewProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const mapRef = useRef<L.Map | null>(null);
 
@@ -260,6 +276,48 @@ export function MapView({ points: rawPoints }: MapViewProps) {
             </Marker>
           )}
 
+          {/* Jibe markers */}
+          {jibes.map((jibe, idx) => {
+            console.log("in jibe", idx);
+
+            const jibePoint = points[jibe.startIndex];
+            if (!jibePoint) return null;
+
+            const icon = jibe.type === "flying" ? flyingJibeIcon : jibeIcon;
+            const jibePosition: [number, number] = [
+              jibePoint.lat,
+              jibePoint.lon,
+            ];
+
+            return (
+              <Marker key={`jibe-${idx}`} position={jibePosition} icon={icon}>
+                <Popup>
+                  <div className="text-xs">
+                    <div>
+                      <strong>
+                        {jibe.type === "flying" ? "Flying Jibe" : "Jibe"}
+                      </strong>
+                    </div>
+                    <div>
+                      <strong>Duration:</strong> {jibe.durationSeconds}s
+                    </div>
+                    <div>
+                      <strong>Angle:</strong> {jibe.angleChange.toFixed(1)}°
+                    </div>
+                    <div>
+                      <strong>Speed:</strong> {jibe.minSpeed.toFixed(1)} -{" "}
+                      {jibe.maxSpeed.toFixed(1)} km/h
+                    </div>
+                    <div>
+                      <strong>Avg Speed:</strong> {jibe.avgSpeed.toFixed(1)}{" "}
+                      km/h
+                    </div>
+                  </div>
+                </Popup>
+              </Marker>
+            );
+          })}
+
           {/* Current position marker */}
           {currentCoords && (
             <Marker position={currentCoords} icon={currentIcon}>
@@ -299,6 +357,18 @@ export function MapView({ points: rawPoints }: MapViewProps) {
               <div className="size-3 rounded-full bg-red-500"></div>
               <span className="text-gray-700">End</span>
             </div>
+            {jibes.length > 0 && (
+              <>
+                <div className="flex items-center gap-1.5">
+                  <div className="size-3 rounded-full bg-purple-500"></div>
+                  <span className="text-gray-700">Jibe</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <div className="size-3 rounded-full bg-pink-500"></div>
+                  <span className="text-gray-700">Flying</span>
+                </div>
+              </>
+            )}
           </div>
         </div>
 

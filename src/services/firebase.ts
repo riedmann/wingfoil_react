@@ -84,6 +84,30 @@ export interface Session {
       tacks?: number;
       flyingJibePercentage?: number;
       jibes?: number;
+      jibesList?: Array<{
+        type: string;
+        startIndex: number;
+        endIndex: number;
+        startTime: string;
+        endTime: string;
+        durationSeconds: number;
+        angleChange: number;
+        minSpeed: number;
+        maxSpeed: number;
+        avgSpeed: number;
+      }>;
+      tacksList?: Array<{
+        type: string;
+        startIndex: number;
+        endIndex: number;
+        startTime: string;
+        endTime: string;
+        durationSeconds: number;
+        angleChange: number;
+        minSpeed: number;
+        maxSpeed: number;
+        avgSpeed: number;
+      }>;
     };
   };
   config: {

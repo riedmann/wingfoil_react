@@ -395,7 +395,10 @@ export function TrackDetail() {
         <div className="">
           {/* Map View */}
           <div className="lg:col-span-2 h-[400px]">
-            <MapView points={points} />
+            <MapView
+              points={points}
+              jibes={session.statistics?.maneuvers?.jibesList}
+            />
           </div>
         </div>
 
