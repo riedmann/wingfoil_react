@@ -118,27 +118,22 @@ function docToData<T>(doc: QueryDocumentSnapshot<DocumentData>): T {
 
 // Session Functions
 export async function getAllSessions(): Promise<Session[]> {
-  // const user = auth.currentUser;
-  // if (!user) {
-  //   console.log("No authenticated user, returning empty array");
-  //   return [];
-  // }
+  const user = auth.currentUser;
+  if (!user) {
+    return [];
+  }
 
   try {
-    //console.log("Fetching all sessions for user:", user.uid);
-
-    const sessionsSnapshot = await getDocs(sessionsCollection);
-    console.log(`Found ${sessionsSnapshot.size} sessions`);
+    const sessionsQuery = query(
+      sessionsCollection,
+      where("userId", "==", user.uid),
+    );
+    const sessionsSnapshot = await getDocs(sessionsQuery);
 
     const sessions = sessionsSnapshot.docs.map((doc) => ({
       id: doc.id,
       ...doc.data(),
     })) as Session[];
-
-    // Log each session
-    sessions.forEach((session, index) => {
-      console.log(`Session ${index + 1}:`, JSON.stringify(session, null, 2));
-    });
 
     return sessions;
   } catch (error) {
@@ -150,11 +145,20 @@ export async function getAllSessions(): Promise<Session[]> {
 export async function getSessionById(
   sessionId: string,
 ): Promise<Session | null> {
+  const user = auth.currentUser;
+  if (!user) {
+    return null;
+  }
+
   const docRef = doc(db, "sessions", sessionId);
   const docSnap = await getDoc(docRef);
 
   if (docSnap.exists()) {
-    return { id: docSnap.id, ...docSnap.data() } as Session;
+    const session = { id: docSnap.id, ...docSnap.data() } as Session;
+    if (session.userId !== user.uid) {
+      return null;
+    }
+    return session;
   }
   return null;
 }
@@ -181,6 +185,11 @@ export async function updateSession(
   sessionId: string,
   updates: Partial<Session>,
 ): Promise<void> {
+  const session = await getSessionById(sessionId);
+  if (!session) {
+    throw new Error("Session not found or access denied");
+  }
+
   const docRef = doc(db, "sessions", sessionId);
   await updateDoc(docRef, {
     ...updates,
@@ -190,6 +199,9 @@ export async function updateSession(
 
 export async function deleteSession(sessionId: string): Promise<void> {
   const session = await getSessionById(sessionId);
+  if (!session) {
+    throw new Error("Session not found or access denied");
+  }
 
   if (session?.pointsRef) {
     const pointsDocRef = doc(db, session.pointsRef);

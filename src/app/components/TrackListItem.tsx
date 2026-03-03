@@ -3,6 +3,14 @@ import { Session } from "../../services/firebase";
 
 interface TrackListItemProps {
   session: Session;
+  sortedBy?:
+    | "date"
+    | "distance"
+    | "duration"
+    | "maxSpeed"
+    | "avgSpeed"
+    | "flyingPercentage"
+    | "name";
   onClick?: () => void;
   onDelete?: () => void;
   deleting?: boolean;
@@ -63,6 +71,7 @@ function getPrimaryPlace(session: Session): string {
 
 export function TrackListItem({
   session,
+  sortedBy,
   onClick,
   onDelete,
   deleting = false,
@@ -75,6 +84,17 @@ export function TrackListItem({
   const maxSpeed = `${(session.statistics?.speed?.max || 0).toFixed(1)} km/h`;
   const avgSpeed = `${(session.statistics?.speed?.avg || 0).toFixed(1)} km/h`;
   const flyingPercentage = `${(session.statistics?.flying?.percentage || 0).toFixed(1)}%`;
+  const chipClass = (
+    field:
+      | "distance"
+      | "duration"
+      | "maxSpeed"
+      | "avgSpeed"
+      | "flyingPercentage",
+  ) =>
+    sortedBy === field
+      ? "text-xs text-blue-700 bg-blue-100 px-2 py-1 rounded-md border border-blue-200"
+      : "text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded-md";
 
   return (
     <div
@@ -84,35 +104,43 @@ export function TrackListItem({
       <div className="flex items-start justify-between gap-4">
         <div className="flex-1 min-w-0">
           <h3 className="font-semibold text-gray-900 truncate group-hover:text-blue-600 transition-colors">
-            {primaryPlace}
+            <span className={sortedBy === "name" ? "text-blue-700" : undefined}>
+              {primaryPlace}
+            </span>
           </h3>
           <div className="flex flex-col gap-1 mt-2">
             <div className="flex items-center gap-1.5 text-sm text-gray-600">
               <MapPin className="size-4 flex-shrink-0" />
               <span className="truncate">{location}</span>
             </div>
-            <div className="flex items-center gap-1.5 text-sm text-gray-600">
+            <div
+              className={`flex items-center gap-1.5 text-sm ${
+                sortedBy === "date"
+                  ? "text-blue-700 font-medium"
+                  : "text-gray-600"
+              }`}
+            >
               <Calendar className="size-4 flex-shrink-0" />
               <span>{date}</span>
             </div>
             <div className="flex flex-wrap gap-2 pt-1">
-              <span className="text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded-md">
+              <span className={chipClass("distance")}>
                 Distance:{" "}
                 <span className="font-semibold text-gray-800">{distance}</span>
               </span>
-              <span className="text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded-md">
+              <span className={chipClass("duration")}>
                 Duration:{" "}
                 <span className="font-semibold text-gray-800">{duration}</span>
               </span>
-              <span className="text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded-md">
+              <span className={chipClass("maxSpeed")}>
                 Max:{" "}
                 <span className="font-semibold text-gray-800">{maxSpeed}</span>
               </span>
-              <span className="text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded-md">
+              <span className={chipClass("avgSpeed")}>
                 Avg:{" "}
                 <span className="font-semibold text-gray-800">{avgSpeed}</span>
               </span>
-              <span className="text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded-md">
+              <span className={chipClass("flyingPercentage")}>
                 Flying:{" "}
                 <span className="font-semibold text-gray-800">
                   {flyingPercentage}

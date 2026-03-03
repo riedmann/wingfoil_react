@@ -269,8 +269,8 @@ export function MapView({ points: rawPoints }: MapViewProps) {
                     <strong>Point:</strong> {currentIndex + 1} / {points.length}
                   </div>
                   <div>
-                    <strong>Speed:</strong> {formatSpeed(currentPoint.speed)}{" "}
-                    km/h
+                    <strong>Speed:</strong>{" "}
+                    {formatSpeed(Number(currentPoint.speed) * 3.6)} km/hx
                   </div>
                   {currentPoint.elevation !== undefined && (
                     <div>

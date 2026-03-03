@@ -48,7 +48,7 @@ export function Overview() {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [deletingSessionId, setDeletingSessionId] = useState<string | null>(
@@ -107,41 +107,58 @@ export function Overview() {
   };
 
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      if (!file.name.endsWith(".gpx")) {
-        setUploadError("Please select a valid GPX file");
+    const files = Array.from(event.target.files || []);
+    if (files.length > 0) {
+      const hasInvalidFile = files.some((file) => !file.name.endsWith(".gpx"));
+      if (hasInvalidFile) {
+        setUploadError("Please select only valid GPX files");
         return;
       }
-      setSelectedFile(file);
+      setSelectedFiles(files);
       setUploadError(null);
     }
   };
 
   const handleUpload = async () => {
-    if (!selectedFile) return;
+    if (selectedFiles.length === 0) return;
 
     setUploading(true);
     setUploadError(null);
 
     try {
-      const result = await uploadAndAnalyzeGPX(selectedFile);
+      const results = [];
 
-      if (result.success) {
-        // Close dialog and refresh sessions
-        setUploadDialogOpen(false);
-        setSelectedFile(null);
+      for (const file of selectedFiles) {
+        const result = await uploadAndAnalyzeGPX(file);
+        results.push({ fileName: file.name, ...result });
+      }
 
-        // Reload sessions
-        const data = await getAllSessions();
-        setSessions(data);
+      const successCount = results.filter((result) => result.success).length;
+      const failed = results.filter((result) => !result.success);
 
-        // Navigate to the new session if we have the ID
-        if (result.sessionId) {
-          navigate(`/track/${result.sessionId}`);
-        }
+      // Close dialog and refresh sessions
+      setUploadDialogOpen(false);
+      setSelectedFiles([]);
+
+      // Reload sessions
+      const data = await getAllSessions();
+      setSessions(data);
+
+      if (failed.length > 0) {
+        const failedSummary = failed
+          .slice(0, 3)
+          .map((item) => `${item.fileName}: ${item.error || "Upload failed"}`)
+          .join(" | ");
+        setUploadError(
+          `${successCount}/${results.length} imported. Failed: ${failedSummary}`,
+        );
       } else {
-        setUploadError(result.error || "Upload failed");
+        setUploadError(null);
+
+        // Keep existing behavior for single upload: navigate to new session
+        if (results.length === 1 && results[0].sessionId) {
+          navigate(`/track/${results[0].sessionId}`);
+        }
       }
     } catch (error) {
       console.error("Upload error:", error);
@@ -156,7 +173,7 @@ export function Overview() {
   const handleDialogClose = () => {
     if (!uploading) {
       setUploadDialogOpen(false);
-      setSelectedFile(null);
+      setSelectedFiles([]);
       setUploadError(null);
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
@@ -414,6 +431,7 @@ export function Overview() {
               <TrackListItem
                 key={session.id}
                 session={session}
+                sortedBy={sortBy}
                 onClick={() => navigate("/track/" + session.id)}
                 onDelete={() => session.id && handleDeleteSession(session.id)}
                 deleting={deletingSessionId === session.id}
@@ -444,9 +462,9 @@ export function Overview() {
                 <div className="flex flex-col items-center justify-center pt-5 pb-6">
                   <FileUp className="size-10 text-gray-400 mb-2" />
                   <p className="text-sm text-gray-600">
-                    {selectedFile
-                      ? selectedFile.name
-                      : "Click to select GPX file"}
+                    {selectedFiles.length > 0
+                      ? `${selectedFiles.length} file(s) selected`
+                      : "Click to select GPX file(s)"}
                   </p>
                   <p className="text-xs text-gray-500 mt-1">GPX files only</p>
                 </div>
@@ -455,11 +473,25 @@ export function Overview() {
                   id="gpx-file"
                   type="file"
                   accept=".gpx"
+                  multiple
                   onChange={handleFileSelect}
                   className="hidden"
                   disabled={uploading}
                 />
               </label>
+
+              {selectedFiles.length > 0 && (
+                <div className="max-h-24 overflow-y-auto rounded border border-gray-200 p-2 bg-gray-50">
+                  {selectedFiles.map((file) => (
+                    <p
+                      key={file.name}
+                      className="text-xs text-gray-600 truncate"
+                    >
+                      {file.name}
+                    </p>
+                  ))}
+                </div>
+              )}
 
               {uploadError && (
                 <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
@@ -481,17 +513,17 @@ export function Overview() {
             <Button
               type="button"
               onClick={handleUpload}
-              disabled={!selectedFile || uploading}
+              disabled={selectedFiles.length === 0 || uploading}
             >
               {uploading ? (
                 <>
                   <Loader2 className="size-4 mr-2 animate-spin" />
-                  Uploading...
+                  Importing...
                 </>
               ) : (
                 <>
                   <Upload className="size-4 mr-2" />
-                  Upload
+                  Import
                 </>
               )}
             </Button>
