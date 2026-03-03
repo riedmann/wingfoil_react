@@ -48,6 +48,7 @@ const auth = getAuth(app);
 export interface Session {
   id?: string;
   metadata: {
+    village?: string;
     country?: string;
     state?: string;
     county?: string;

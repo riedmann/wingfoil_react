@@ -76,6 +76,7 @@ async function storeAnalysisData(data: any, userId: string): Promise<string> {
   const session: Omit<Session, "id" | "userId" | "createdAt" | "updatedAt"> = {
     metadata: {
       name: data.metadata?.name || "Untitled Session",
+      village: data.metadata?.village,
       country: data.metadata?.country,
       state: data.metadata?.state,
       county: data.metadata?.county,

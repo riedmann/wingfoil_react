@@ -74,7 +74,26 @@ function getLocation(session: Session): string {
     session.metadata.state,
     session.metadata.country,
   ].filter(Boolean);
-  return parts.length > 0 ? parts.join(", ") : "Unknown location";
+  return parts.length > 0 ? parts.join(", ") : "n.a.";
+}
+
+function isAvailableLocationValue(value: string | undefined): value is string {
+  if (!value) return false;
+  const normalized = value.trim().toLowerCase();
+  return normalized.length > 0 && normalized !== "n.a." && normalized !== "n.a";
+}
+
+function getPrimaryPlace(session: Session): string {
+  const candidates = [
+    session.metadata.village,
+    session.metadata.city,
+    session.metadata.county,
+    session.metadata.road,
+    session.metadata.country,
+  ];
+
+  const firstAvailable = candidates.find(isAvailableLocationValue);
+  return firstAvailable ?? "n.a.";
 }
 
 function formatTimestamp(timestamp: any): string {
@@ -293,7 +312,7 @@ export function TrackDetail() {
         <div className="mb-6">
           <div className="flex items-center justify-between mb-2">
             <h2 className="text-2xl font-semibold text-gray-900">
-              {session.metadata.name}
+              {getPrimaryPlace(session)}
             </h2>
             <div className="flex gap-2">
               <button
@@ -312,7 +331,6 @@ export function TrackDetail() {
             </div>
           </div>
           <p className="text-sm text-gray-600">
-            {getLocation(session)} •{" "}
             {formatDate(session.statistics?.general?.date)}
           </p>
         </div>

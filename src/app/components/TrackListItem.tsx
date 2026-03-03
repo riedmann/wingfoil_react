@@ -1,26 +1,81 @@
 import { MapPin, Calendar, Navigation, Trash2 } from "lucide-react";
+import { Session } from "../../services/firebase";
 
 interface TrackListItemProps {
-  name: string;
-  location: string;
-  date: string;
-  distance: string;
-  duration: string;
+  session: Session;
   onClick?: () => void;
   onDelete?: () => void;
   deleting?: boolean;
 }
 
+function isAvailableLocationValue(value: string | undefined): value is string {
+  if (!value) return false;
+  const normalized = value.trim().toLowerCase();
+  return normalized.length > 0 && normalized !== "n.a." && normalized !== "n.a";
+}
+
+function formatDistance(km: number | undefined): string {
+  if (!km) return "0 km";
+  return `${km.toFixed(1)} km`;
+}
+
+function formatDuration(seconds: number | undefined): string {
+  if (!seconds) return "0m";
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  if (hours > 0) {
+    return `${hours}h ${minutes}m`;
+  }
+  return `${minutes}m`;
+}
+
+function formatDate(isoString: string | undefined): string {
+  if (!isoString) return "";
+  const date = new Date(isoString);
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+function getLocation(session: Session): string {
+  const parts = [
+    session.metadata.city,
+    session.metadata.state,
+    session.metadata.country,
+  ].filter(isAvailableLocationValue);
+  return parts.length > 0 ? parts.join(", ") : "n.a.";
+}
+
+function getPrimaryPlace(session: Session): string {
+  const candidates = [
+    session.metadata.village,
+    session.metadata.city,
+    session.metadata.county,
+    session.metadata.road,
+    session.metadata.country,
+  ];
+
+  const firstAvailable = candidates.find(isAvailableLocationValue);
+  return firstAvailable ?? "n.a.";
+}
+
 export function TrackListItem({
-  name,
-  location,
-  date,
-  distance,
-  duration,
+  session,
   onClick,
   onDelete,
   deleting = false,
 }: TrackListItemProps) {
+  const location = getLocation(session);
+  const primaryPlace = getPrimaryPlace(session);
+  const date = formatDate(session.statistics?.general?.date);
+  const distance = formatDistance(session.statistics?.distance?.total);
+  const duration = formatDuration(session.statistics?.general?.totalTime);
+  const maxSpeed = `${(session.statistics?.speed?.max || 0).toFixed(1)} km/h`;
+  const avgSpeed = `${(session.statistics?.speed?.avg || 0).toFixed(1)} km/h`;
+  const flyingPercentage = `${(session.statistics?.flying?.percentage || 0).toFixed(1)}%`;
+
   return (
     <div
       onClick={onClick}
@@ -29,7 +84,7 @@ export function TrackListItem({
       <div className="flex items-start justify-between gap-4">
         <div className="flex-1 min-w-0">
           <h3 className="font-semibold text-gray-900 truncate group-hover:text-blue-600 transition-colors">
-            {location}
+            {primaryPlace}
           </h3>
           <div className="flex flex-col gap-1 mt-2">
             <div className="flex items-center gap-1.5 text-sm text-gray-600">
@@ -40,16 +95,34 @@ export function TrackListItem({
               <Calendar className="size-4 flex-shrink-0" />
               <span>{date}</span>
             </div>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <span className="text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded-md">
+                Distance:{" "}
+                <span className="font-semibold text-gray-800">{distance}</span>
+              </span>
+              <span className="text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded-md">
+                Duration:{" "}
+                <span className="font-semibold text-gray-800">{duration}</span>
+              </span>
+              <span className="text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded-md">
+                Max:{" "}
+                <span className="font-semibold text-gray-800">{maxSpeed}</span>
+              </span>
+              <span className="text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded-md">
+                Avg:{" "}
+                <span className="font-semibold text-gray-800">{avgSpeed}</span>
+              </span>
+              <span className="text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded-md">
+                Flying:{" "}
+                <span className="font-semibold text-gray-800">
+                  {flyingPercentage}
+                </span>
+              </span>
+            </div>
           </div>
         </div>
 
         <div className="flex flex-col items-end gap-1 text-right">
-          <div className="bg-blue-50 px-3 py-1 rounded-full">
-            <span className="text-sm font-semibold text-blue-600">
-              {distance}
-            </span>
-          </div>
-          <span className="text-xs text-gray-500">{duration}</span>
           <div className="mt-1 flex items-center gap-2">
             {onDelete && (
               <button
