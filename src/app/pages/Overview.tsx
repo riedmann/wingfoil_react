@@ -14,6 +14,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { TrackListItem } from "../components/TrackListItem";
+import { StatCard } from "../components/StatCard";
 import {
   getAllSessions,
   Session,
@@ -321,7 +322,13 @@ export function Overview() {
                 <Upload className="size-4" />
                 Upload Track
               </button>
-
+              <button
+                onClick={() => navigate("/statistics")}
+                className="flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+              >
+                <BarChart3 className="size-4 text-gray-600" />
+                <span className="text-sm text-gray-700">Statistics</span>
+              </button>
               <button
                 onClick={handleLogout}
                 className="flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
@@ -338,59 +345,25 @@ export function Overview() {
       <main className="max-w-7xl mx-auto px-6 py-6">
         {/* Summary Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-          <div className="bg-white rounded-lg p-5 shadow-sm border border-gray-200">
-            <div className="flex items-center gap-3">
-              <div className="bg-blue-50 p-3 rounded-lg">
-                <MapPin className="size-6 text-blue-600" />
-              </div>
-              <div>
-                <p className="text-sm text-gray-600">Total Tracks</p>
-                <p className="text-2xl font-semibold text-gray-900">
-                  {totalTracks}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-lg p-5 shadow-sm border border-gray-200">
-            <div className="flex items-center gap-3">
-              <div className="bg-green-50 p-3 rounded-lg">
-                <TrendingUp className="size-6 text-green-600" />
-              </div>
-              <div>
-                <p className="text-sm text-gray-600">Total Distance</p>
-                <p className="text-2xl font-semibold text-gray-900">
-                  {totalDistance.toFixed(1)} km
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-lg p-5 shadow-sm border border-gray-200">
-            <div className="flex items-center gap-3">
-              <div className="bg-purple-50 p-3 rounded-lg">
-                <Calendar className="size-6 text-purple-600" />
-              </div>
-              <div>
-                <p className="text-sm text-gray-600">This Month</p>
-                <p className="text-2xl font-semibold text-gray-900">
-                  {thisMonthTracks}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="mb-6">
-          <button
-            onClick={() => navigate("/statistics")}
-            className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2 border border-gray-200 rounded-lg bg-white hover:bg-gray-50 transition-colors"
-          >
-            <BarChart3 className="size-5 text-gray-600" />
-            <span className="text-sm font-medium text-gray-700">
-              Open Detailed Statistics
-            </span>
-          </button>
+          <StatCard
+            icon={MapPin}
+            iconColor="blue"
+            label="Total Tracks"
+            value={totalTracks}
+          />
+          <StatCard
+            icon={TrendingUp}
+            iconColor="green"
+            label="Total Distance"
+            value={totalDistance.toFixed(1)}
+            unit="km"
+          />
+          <StatCard
+            icon={Calendar}
+            iconColor="purple"
+            label="This Month"
+            value={thisMonthTracks}
+          />
         </div>
 
         {/* Search and Filter */}
