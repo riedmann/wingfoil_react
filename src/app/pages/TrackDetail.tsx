@@ -24,6 +24,7 @@ import {
   Session,
   SessionPoint,
   logout,
+  deleteSession,
 } from "../../services/firebase";
 import { useAuth } from "../context/AuthContext";
 import {
@@ -99,6 +100,7 @@ export function TrackDetail() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -193,6 +195,29 @@ export function TrackDetail() {
     }
   };
 
+  const handleDeleteTrack = async () => {
+    if (!session?.id || deleting) return;
+
+    const confirmed = window.confirm(
+      "Delete this track permanently? This action cannot be undone.",
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setDeleting(true);
+      await deleteSession(session.id);
+      navigate("/");
+    } catch (error) {
+      console.error("Error deleting session:", error);
+      setUploadError(
+        error instanceof Error ? error.message : "Failed to delete track",
+      );
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
@@ -271,6 +296,13 @@ export function TrackDetail() {
               {session.metadata.name}
             </h2>
             <div className="flex gap-2">
+              <button
+                onClick={handleDeleteTrack}
+                disabled={deleting}
+                className="px-3 py-2 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {deleting ? "Deleting..." : "Delete"}
+              </button>
               <button className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50 transition-colors">
                 <Search className="size-5 text-gray-600" />
               </button>

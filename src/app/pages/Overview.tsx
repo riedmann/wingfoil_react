@@ -17,7 +17,12 @@ import {
   Loader2,
 } from "lucide-react";
 import { TrackListItem } from "../components/TrackListItem";
-import { getAllSessions, Session, logout } from "../../services/firebase";
+import {
+  getAllSessions,
+  Session,
+  logout,
+  deleteSession,
+} from "../../services/firebase";
 import { useAuth } from "../context/AuthContext";
 import {
   Collapsible,
@@ -81,6 +86,9 @@ export function Overview() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [deletingSessionId, setDeletingSessionId] = useState<string | null>(
+    null,
+  );
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -178,6 +186,29 @@ export function Overview() {
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
       }
+    }
+  };
+
+  const handleDeleteSession = async (sessionId: string) => {
+    if (deletingSessionId) return;
+
+    const confirmed = window.confirm(
+      "Delete this track permanently? This action cannot be undone.",
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setDeletingSessionId(sessionId);
+      await deleteSession(sessionId);
+      setSessions((prev) => prev.filter((session) => session.id !== sessionId));
+    } catch (error) {
+      console.error("Error deleting session:", error);
+      setUploadError(
+        error instanceof Error ? error.message : "Failed to delete track",
+      );
+    } finally {
+      setDeletingSessionId(null);
     }
   };
 
@@ -549,6 +580,8 @@ export function Overview() {
                   session.statistics?.general?.totalTime,
                 )}
                 onClick={() => navigate("/track/" + session.id)}
+                onDelete={() => session.id && handleDeleteSession(session.id)}
+                deleting={deletingSessionId === session.id}
               />
             ))
           )}

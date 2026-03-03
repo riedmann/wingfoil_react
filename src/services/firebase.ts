@@ -188,15 +188,15 @@ export async function updateSession(
 }
 
 export async function deleteSession(sessionId: string): Promise<void> {
-  const docRef = doc(db, "sessions", sessionId);
-  await deleteDoc(docRef);
+  const session = await getSessionById(sessionId);
 
-  // Delete associated session points
-  const points = await getSessionPoints(sessionId);
-  const deletePromises = points.map((point) =>
-    deleteDoc(doc(db, "sessionPoints", point.id!)),
-  );
-  await Promise.all(deletePromises);
+  if (session?.pointsRef) {
+    const pointsDocRef = doc(db, session.pointsRef);
+    await deleteDoc(pointsDocRef);
+  }
+
+  const sessionDocRef = doc(db, "sessions", sessionId);
+  await deleteDoc(sessionDocRef);
 }
 
 // SessionPoint Functions

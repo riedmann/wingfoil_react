@@ -1,4 +1,4 @@
-import { MapPin, Calendar, Navigation } from "lucide-react";
+import { MapPin, Calendar, Navigation, Trash2 } from "lucide-react";
 
 interface TrackListItemProps {
   name: string;
@@ -7,6 +7,8 @@ interface TrackListItemProps {
   distance: string;
   duration: string;
   onClick?: () => void;
+  onDelete?: () => void;
+  deleting?: boolean;
 }
 
 export function TrackListItem({
@@ -16,6 +18,8 @@ export function TrackListItem({
   distance,
   duration,
   onClick,
+  onDelete,
+  deleting = false,
 }: TrackListItemProps) {
   return (
     <div
@@ -46,7 +50,23 @@ export function TrackListItem({
             </span>
           </div>
           <span className="text-xs text-gray-500">{duration}</span>
-          <Navigation className="size-4 text-gray-400 mt-1 group-hover:text-blue-600 transition-colors" />
+          <div className="mt-1 flex items-center gap-2">
+            {onDelete && (
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onDelete();
+                }}
+                disabled={deleting}
+                className="p-1 rounded border border-red-200 text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                aria-label="Delete track"
+              >
+                <Trash2 className="size-4" />
+              </button>
+            )}
+            <Navigation className="size-4 text-gray-400 group-hover:text-blue-600 transition-colors" />
+          </div>
         </div>
       </div>
     </div>
