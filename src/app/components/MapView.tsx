@@ -270,7 +270,7 @@ export function MapView({ points: rawPoints }: MapViewProps) {
                   </div>
                   <div>
                     <strong>Speed:</strong>{" "}
-                    {formatSpeed(Number(currentPoint.speed) * 3.6)} km/hx
+                    {formatSpeed(Number(currentPoint.speed) * 3.6)} km/h
                   </div>
                   {currentPoint.elevation !== undefined && (
                     <div>
@@ -315,7 +315,7 @@ export function MapView({ points: rawPoints }: MapViewProps) {
               <div className="flex justify-between gap-4">
                 <span className="text-gray-600">Speed:</span>
                 <span className="font-semibold text-gray-900">
-                  {formatSpeed(currentPoint.speed)} km/h
+                  {formatSpeed(Number(currentPoint.speed) * 3.6)} km/h
                 </span>
               </div>
               <div className="flex justify-between gap-4">

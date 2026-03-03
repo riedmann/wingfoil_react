@@ -68,6 +68,11 @@ export function Overview() {
 
   useEffect(() => {
     async function loadSessions() {
+      // Only load sessions if user is authenticated and not in loading state
+      if (!user || authLoading) {
+        return;
+      }
+
       console.log("Overview: Starting to load sessions...");
       try {
         setLoading(true);
@@ -82,21 +87,91 @@ export function Overview() {
       }
     }
     loadSessions();
-  }, []);
+  }, [user, authLoading]);
 
-  // Check authentication
-  if (authLoading) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <p className="text-gray-500">Loading...</p>
-      </div>
-    );
-  }
+  // Calculate summary stats (must be before early returns to satisfy Rules of Hooks)
+  const totalTracks = sessions.length;
+  const totalDistance = sessions.reduce((sum, session) => {
+    return sum + (session.statistics?.distance?.total || 0);
+  }, 0);
 
-  if (!user) {
-    return <Navigate to="/login" replace />;
-  }
+  const thisMonthTracks = useMemo(() => {
+    const now = new Date();
+    const currentMonth = now.getMonth();
+    const currentYear = now.getFullYear();
 
+    return sessions.filter((session) => {
+      const dateStr = session.statistics?.general?.date;
+      if (!dateStr) return false;
+      const date = new Date(dateStr);
+      return (
+        date.getFullYear() === currentYear && date.getMonth() === currentMonth
+      );
+    }).length;
+  }, [sessions]);
+
+  // Filter sessions based on search
+  const filteredSessions = useMemo(() => {
+    const query = searchQuery.toLowerCase();
+    const filtered = sessions.filter((session) => {
+      const location = getLocation(session);
+      const village = session.metadata.village?.toLowerCase() || "";
+      const city = session.metadata.city?.toLowerCase() || "";
+      const county = session.metadata.county?.toLowerCase() || "";
+      const road = session.metadata.road?.toLowerCase() || "";
+      const district = session.metadata.district?.toLowerCase() || "";
+      const state = session.metadata.state?.toLowerCase() || "";
+      const country = session.metadata.country?.toLowerCase() || "";
+      const name = session.metadata.name.toLowerCase();
+
+      return (
+        name.includes(query) ||
+        location.toLowerCase().includes(query) ||
+        village.includes(query) ||
+        city.includes(query) ||
+        county.includes(query) ||
+        road.includes(query) ||
+        district.includes(query) ||
+        state.includes(query) ||
+        country.includes(query)
+      );
+    });
+
+    const directionMultiplier = sortDirection === "asc" ? 1 : -1;
+
+    return filtered.sort((a, b) => {
+      if (sortBy === "name") {
+        return (
+          a.metadata.name.localeCompare(b.metadata.name) * directionMultiplier
+        );
+      }
+
+      if (sortBy === "date") {
+        const aTime = new Date(a.statistics?.general?.date || 0).getTime();
+        const bTime = new Date(b.statistics?.general?.date || 0).getTime();
+        return (aTime - bTime) * directionMultiplier;
+      }
+
+      const valueMap: Record<
+        "distance" | "duration" | "maxSpeed" | "avgSpeed" | "flyingPercentage",
+        (session: Session) => number
+      > = {
+        distance: (session) => session.statistics?.distance?.total || 0,
+        duration: (session) => session.statistics?.general?.totalTime || 0,
+        maxSpeed: (session) => session.statistics?.speed?.max || 0,
+        avgSpeed: (session) => session.statistics?.speed?.avg || 0,
+        flyingPercentage: (session) =>
+          session.statistics?.flying?.percentage || 0,
+      };
+
+      const numericSortBy = sortBy as keyof typeof valueMap;
+      const aValue = valueMap[numericSortBy](a);
+      const bValue = valueMap[numericSortBy](b);
+      return (aValue - bValue) * directionMultiplier;
+    });
+  }, [sessions, searchQuery, sortBy, sortDirection]);
+
+  // Handler functions (defined after all hooks)
   const handleLogout = async () => {
     try {
       await logout();
@@ -204,71 +279,18 @@ export function Overview() {
     }
   };
 
-  // Calculate summary stats
-  const totalTracks = sessions.length;
-  const totalDistance = sessions.reduce((sum, session) => {
-    return sum + (session.statistics?.distance?.total || 0);
-  }, 0);
+  // Check authentication (after all hooks to satisfy Rules of Hooks)
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <p className="text-gray-500">Loading...</p>
+      </div>
+    );
+  }
 
-  const thisMonthTracks = useMemo(() => {
-    const now = new Date();
-    const currentMonth = now.getMonth();
-    const currentYear = now.getFullYear();
-
-    return sessions.filter((session) => {
-      const dateStr = session.statistics?.general?.date;
-      if (!dateStr) return false;
-      const date = new Date(dateStr);
-      return (
-        date.getFullYear() === currentYear && date.getMonth() === currentMonth
-      );
-    }).length;
-  }, [sessions]);
-
-  // Filter sessions based on search
-  const filteredSessions = useMemo(() => {
-    const query = searchQuery.toLowerCase();
-    const filtered = sessions.filter((session) => {
-      const location = getLocation(session);
-      return (
-        session.metadata.name.toLowerCase().includes(query) ||
-        location.toLowerCase().includes(query)
-      );
-    });
-
-    const directionMultiplier = sortDirection === "asc" ? 1 : -1;
-
-    return filtered.sort((a, b) => {
-      if (sortBy === "name") {
-        return (
-          a.metadata.name.localeCompare(b.metadata.name) * directionMultiplier
-        );
-      }
-
-      if (sortBy === "date") {
-        const aTime = new Date(a.statistics?.general?.date || 0).getTime();
-        const bTime = new Date(b.statistics?.general?.date || 0).getTime();
-        return (aTime - bTime) * directionMultiplier;
-      }
-
-      const valueMap: Record<
-        "distance" | "duration" | "maxSpeed" | "avgSpeed" | "flyingPercentage",
-        (session: Session) => number
-      > = {
-        distance: (session) => session.statistics?.distance?.total || 0,
-        duration: (session) => session.statistics?.general?.totalTime || 0,
-        maxSpeed: (session) => session.statistics?.speed?.max || 0,
-        avgSpeed: (session) => session.statistics?.speed?.avg || 0,
-        flyingPercentage: (session) =>
-          session.statistics?.flying?.percentage || 0,
-      };
-
-      const numericSortBy = sortBy as keyof typeof valueMap;
-      const aValue = valueMap[numericSortBy](a);
-      const bValue = valueMap[numericSortBy](b);
-      return (aValue - bValue) * directionMultiplier;
-    });
-  }, [sessions, searchQuery, sortBy, sortDirection]);
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -287,6 +309,7 @@ export function Overview() {
                 <p className="text-xs text-gray-500">
                   Track & Analyze Your Activities
                 </p>
+                <div className="text-xs text-gray-600">{user.email}</div>
               </div>
             </div>
 
@@ -298,6 +321,7 @@ export function Overview() {
                 <Upload className="size-4" />
                 Upload Track
               </button>
+
               <button
                 onClick={handleLogout}
                 className="flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
@@ -415,7 +439,7 @@ export function Overview() {
         </div>
 
         {/* Tracks List */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <div className="grid gap-3">
           {loading ? (
             <div className="text-center py-12">
               <p className="text-gray-500">Loading sessions...</p>
