@@ -39,9 +39,72 @@ const startIcon = createCustomIcon("#10b981");
 const endIcon = createCustomIcon("#ef4444");
 const currentIcon = createCustomIcon("#f59e0b");
 
-export function MapView({ points }: MapViewProps) {
+export function MapView({ points: rawPoints }: MapViewProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const mapRef = useRef<L.Map | null>(null);
+
+  // Normalize speeds by detecting and fixing outliers
+  const points = useMemo(() => {
+    if (!rawPoints || rawPoints.length === 0) return rawPoints;
+
+    // Maximum allowed speed change between consecutive points (8 km/h = ~2.22 m/s)
+    const MAX_SPEED_CHANGE_MS = 8 / 3.6; // Convert km/h to m/s
+    const MAX_SPEED_MS = 50 / 3.6; // 50 km/h = ~13.89 m/s
+
+    // Calculate median speed for fallback
+    const validSpeeds = rawPoints
+      .map((p) => p.speed)
+      .filter((s): s is number => typeof s === "number" && !isNaN(s) && s >= 0)
+      .sort((a, b) => a - b);
+
+    if (validSpeeds.length === 0) return rawPoints;
+
+    const median =
+      validSpeeds.length % 2 === 0
+        ? (validSpeeds[validSpeeds.length / 2 - 1] +
+            validSpeeds[validSpeeds.length / 2]) /
+          2
+        : validSpeeds[Math.floor(validSpeeds.length / 2)];
+
+    // Build cleaned points array iteratively to properly reference previous cleaned speeds
+    const cleanedPoints: SessionPoint[] = [];
+
+    for (let index = 0; index < rawPoints.length; index++) {
+      const point = rawPoints[index];
+      let cleanedSpeed = point.speed;
+
+      // Use median for invalid speeds
+      if (
+        typeof cleanedSpeed !== "number" ||
+        isNaN(cleanedSpeed) ||
+        cleanedSpeed < 0
+      ) {
+        cleanedSpeed = median;
+      }
+
+      // First point - cap at max speed
+      if (index === 0) {
+        cleanedSpeed = Math.min(cleanedSpeed, MAX_SPEED_MS);
+      } else {
+        // Check against CLEANED previous point's speed
+        const prevCleanedSpeed = cleanedPoints[index - 1].speed ?? median;
+        const speedChange = Math.abs(cleanedSpeed - prevCleanedSpeed);
+
+        // If speed change is too large, limit it
+        if (speedChange > MAX_SPEED_CHANGE_MS) {
+          const direction = cleanedSpeed > prevCleanedSpeed ? 1 : -1;
+          cleanedSpeed = prevCleanedSpeed + direction * MAX_SPEED_CHANGE_MS;
+        }
+
+        // Cap at max speed
+        cleanedSpeed = Math.min(cleanedSpeed, MAX_SPEED_MS);
+      }
+
+      cleanedPoints.push({ ...point, speed: Math.max(0, cleanedSpeed) });
+    }
+
+    return cleanedPoints;
+  }, [rawPoints]);
 
   const { center, pathCoordinates, hasValidData } = useMemo(() => {
     if (!points || points.length === 0) {

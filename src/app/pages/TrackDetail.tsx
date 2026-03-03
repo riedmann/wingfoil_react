@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, useParams, Navigate } from "react-router";
 import {
   Activity,
@@ -12,6 +12,8 @@ import {
   Filter,
   ArrowLeft,
   LogOut,
+  FileUp,
+  Loader2,
 } from "lucide-react";
 import { StatCard } from "../components/StatCard";
 import { TrackCard } from "../components/TrackCard";
@@ -24,6 +26,16 @@ import {
   logout,
 } from "../../services/firebase";
 import { useAuth } from "../context/AuthContext";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "../components/ui/dialog";
+import { Button } from "../components/ui/button";
+import { uploadAndAnalyzeGPX } from "../../services/gpxUpload";
 
 // Helper functions
 function formatDistance(km: number | undefined): string {
@@ -83,6 +95,11 @@ export function TrackDetail() {
   const [session, setSession] = useState<Session | null>(null);
   const [points, setPoints] = useState<SessionPoint[]>([]);
   const [loading, setLoading] = useState(true);
+  const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     async function loadSession() {
@@ -123,6 +140,56 @@ export function TrackDetail() {
       navigate("/login");
     } catch (error) {
       console.error("Error logging out:", error);
+    }
+  };
+
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      if (!file.name.endsWith(".gpx")) {
+        setUploadError("Please select a valid GPX file");
+        return;
+      }
+      setSelectedFile(file);
+      setUploadError(null);
+    }
+  };
+
+  const handleUpload = async () => {
+    if (!selectedFile) return;
+
+    setUploading(true);
+    setUploadError(null);
+
+    try {
+      const result = await uploadAndAnalyzeGPX(selectedFile);
+
+      if (result.success && result.sessionId) {
+        // Close dialog and navigate to the new session
+        setUploadDialogOpen(false);
+        setSelectedFile(null);
+        navigate(`/track/${result.sessionId}`);
+      } else {
+        setUploadError(result.error || "Upload failed");
+      }
+    } catch (error) {
+      console.error("Upload error:", error);
+      setUploadError(
+        error instanceof Error ? error.message : "An error occurred",
+      );
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleDialogClose = () => {
+    if (!uploading) {
+      setUploadDialogOpen(false);
+      setSelectedFile(null);
+      setUploadError(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
     }
   };
 
@@ -177,7 +244,10 @@ export function TrackDetail() {
             </div>
 
             <div className="flex items-center gap-3">
-              <button className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors">
+              <button
+                onClick={() => setUploadDialogOpen(true)}
+                className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
+              >
                 <Upload className="size-4" />
                 Upload Track
               </button>
@@ -192,7 +262,6 @@ export function TrackDetail() {
           </div>
         </div>
       </header>
-
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-6 py-6">
         {/* Current Track Header */}
@@ -305,6 +374,81 @@ export function TrackDetail() {
           </div>
         </div>
       </main>
+      {/* Upload Dialog */}{" "}
+      <Dialog open={uploadDialogOpen} onOpenChange={handleDialogClose}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Upload GPX Track</DialogTitle>
+            <DialogDescription>
+              Select a GPX file to upload and analyze. The file will be
+              processed and added to your tracks.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-4">
+            {/* File Input */}
+            <div className="flex flex-col gap-3">
+              <label
+                htmlFor="gpx-file-detail"
+                className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer hover:border-blue-500 hover:bg-blue-50 transition-colors"
+              >
+                <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                  <FileUp className="size-10 text-gray-400 mb-2" />
+                  <p className="text-sm text-gray-600">
+                    {selectedFile
+                      ? selectedFile.name
+                      : "Click to select GPX file"}
+                  </p>
+                  <p className="text-xs text-gray-500 mt-1">GPX files only</p>
+                </div>
+                <input
+                  ref={fileInputRef}
+                  id="gpx-file-detail"
+                  type="file"
+                  accept=".gpx"
+                  onChange={handleFileSelect}
+                  className="hidden"
+                  disabled={uploading}
+                />
+              </label>
+
+              {uploadError && (
+                <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
+                  <p className="text-sm text-red-600">{uploadError}</p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleDialogClose}
+              disabled={uploading}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={handleUpload}
+              disabled={!selectedFile || uploading}
+            >
+              {uploading ? (
+                <>
+                  <Loader2 className="size-4 mr-2 animate-spin" />
+                  Uploading...
+                </>
+              ) : (
+                <>
+                  <Upload className="size-4 mr-2" />
+                  Upload
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

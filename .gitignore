@@ -48,3 +48,10 @@ coverage
 .parcel-cache
 .eslintcache
 .stylelintcache
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/
