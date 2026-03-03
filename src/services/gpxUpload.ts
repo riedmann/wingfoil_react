@@ -1,9 +1,11 @@
+/// <reference types="vite/client" />
+
 import { createSession, db, auth } from "./firebase";
 import type { Session, SessionPoint } from "./firebase";
 import { addDoc, collection } from "firebase/firestore";
 
 const API_ENDPOINT =
-  import.meta.env.VITE_API_ENDPOINT ||
+  (import.meta.env?.VITE_API_ENDPOINT as string | undefined) ||
   "http://localhost:8000/analyze?algorithm=KI";
 
 export interface UploadResult {

@@ -66,8 +66,8 @@ export interface Session {
       startTime: number; // timestamp in ms
     };
     speed: {
-      max: number; // in m/s
-      avg: number; // in m/s
+      max: number; // in km/h
+      avg: number; // in km/h
     };
     flying?: {
       time: number; // in seconds
@@ -101,7 +101,7 @@ export interface SessionPoint {
   lon: number;
   elevation?: number; // in meters
   time: number; // timestamp in ms or Timestamp
-  speed?: number; // in m/s
+  speed?: number; // in km/h
   accuracy?: number; // in meters
   index?: number; // order of the point in the track
 }

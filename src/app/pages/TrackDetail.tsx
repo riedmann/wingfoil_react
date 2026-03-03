@@ -50,9 +50,9 @@ function formatDuration(seconds: number | undefined): string {
   return `${hours}:${minutes.toString().padStart(2, "0")}`;
 }
 
-function formatSpeed(metersPerSecond: number | undefined): string {
-  if (!metersPerSecond) return "0";
-  return (metersPerSecond * 3.6).toFixed(1); // Convert m/s to km/h
+function formatSpeed(speedKmh: number | undefined): string {
+  if (!speedKmh) return "0";
+  return speedKmh.toFixed(1);
 }
 
 function formatDate(isoString: string | undefined): string {

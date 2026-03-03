@@ -47,9 +47,9 @@ export function MapView({ points: rawPoints }: MapViewProps) {
   const points = useMemo(() => {
     if (!rawPoints || rawPoints.length === 0) return rawPoints;
 
-    // Maximum allowed speed change between consecutive points (8 km/h = ~2.22 m/s)
-    const MAX_SPEED_CHANGE_MS = 8 / 3.6; // Convert km/h to m/s
-    const MAX_SPEED_MS = 50 / 3.6; // 50 km/h = ~13.89 m/s
+    // Maximum allowed speed change between consecutive points (in km/h)
+    const MAX_SPEED_CHANGE_KMH = 8;
+    const MAX_SPEED_KMH = 50;
 
     // Calculate median speed for fallback
     const validSpeeds = rawPoints
@@ -84,20 +84,20 @@ export function MapView({ points: rawPoints }: MapViewProps) {
 
       // First point - cap at max speed
       if (index === 0) {
-        cleanedSpeed = Math.min(cleanedSpeed, MAX_SPEED_MS);
+        cleanedSpeed = Math.min(cleanedSpeed, MAX_SPEED_KMH);
       } else {
         // Check against CLEANED previous point's speed
         const prevCleanedSpeed = cleanedPoints[index - 1].speed ?? median;
         const speedChange = Math.abs(cleanedSpeed - prevCleanedSpeed);
 
         // If speed change is too large, limit it
-        if (speedChange > MAX_SPEED_CHANGE_MS) {
+        if (speedChange > MAX_SPEED_CHANGE_KMH) {
           const direction = cleanedSpeed > prevCleanedSpeed ? 1 : -1;
-          cleanedSpeed = prevCleanedSpeed + direction * MAX_SPEED_CHANGE_MS;
+          cleanedSpeed = prevCleanedSpeed + direction * MAX_SPEED_CHANGE_KMH;
         }
 
         // Cap at max speed
-        cleanedSpeed = Math.min(cleanedSpeed, MAX_SPEED_MS);
+        cleanedSpeed = Math.min(cleanedSpeed, MAX_SPEED_KMH);
       }
 
       cleanedPoints.push({ ...point, speed: Math.max(0, cleanedSpeed) });
@@ -168,9 +168,9 @@ export function MapView({ points: rawPoints }: MapViewProps) {
     ? [currentPoint.lat, currentPoint.lon]
     : null;
 
-  const formatSpeed = (metersPerSecond: number | undefined): string => {
-    if (!metersPerSecond) return "0";
-    return (metersPerSecond * 3.6).toFixed(1);
+  const formatSpeed = (speedKmh: number | undefined): string => {
+    if (!speedKmh) return "0";
+    return speedKmh.toFixed(1);
   };
 
   const formatDuration = (currentTime: any): string => {
