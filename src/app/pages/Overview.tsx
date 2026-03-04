@@ -12,6 +12,7 @@ import {
   BarChart3,
   FileUp,
   Loader2,
+  Clock,
 } from "lucide-react";
 import { TrackListItem } from "../components/TrackListItem";
 import { StatCard } from "../components/StatCard";
@@ -95,6 +96,20 @@ export function Overview() {
   const totalDistance = sessions.reduce((sum, session) => {
     return sum + (session.statistics?.distance?.total || 0);
   }, 0);
+
+  const totalTime = sessions.reduce((sum, session) => {
+    return sum + (session.statistics?.general?.totalTime || 0);
+  }, 0);
+
+  // Format time in hours and minutes
+  const formatTotalTime = (seconds: number) => {
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    if (hours > 0) {
+      return `${hours}h ${minutes}m`;
+    }
+    return `${minutes}m`;
+  };
 
   const thisMonthTracks = useMemo(() => {
     const now = new Date();
@@ -342,9 +357,9 @@ export function Overview() {
       </header>
 
       {/* Main Content */}
-      <main className=" px-6 py-6 flex-1 flex flex-col overflow-hidden">
+      <main className="px-6 py-2 flex-1 flex flex-col overflow-hidden ">
         {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 flex-shrink-0">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-2 flex-shrink-0">
           <StatCard
             icon={MapPin}
             iconColor="blue"
@@ -359,6 +374,12 @@ export function Overview() {
             unit="km"
           />
           <StatCard
+            icon={Clock}
+            iconColor="blue"
+            label="Total Time"
+            value={formatTotalTime(totalTime)}
+          />
+          <StatCard
             icon={Calendar}
             iconColor="purple"
             label="This Month"
@@ -367,7 +388,7 @@ export function Overview() {
         </div>
 
         {/* Search and Filter */}
-        <div className="bg-white rounded-lg p-4 border border-gray-200 mb-6 flex-shrink-0">
+        <div className="bg-white rounded-lg p-4 border border-gray-200 mb-2 flex-shrink-0">
           <div className="flex flex-col sm:flex-row gap-3">
             <div className="flex-1 relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-5 text-gray-400" />
@@ -413,7 +434,7 @@ export function Overview() {
 
         {/* Tracks List - Scrollable */}
         <div className="flex-1 overflow-auto">
-          <div className="grid gap-3 pb-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pb-6">
             {loading ? (
               <div className="text-center py-12">
                 <p className="text-gray-500">Loading sessions...</p>

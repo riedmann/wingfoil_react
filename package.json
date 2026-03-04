@@ -7,7 +7,8 @@
     "build": "vite build",
     "dev": "vite",
     "seed": "tsx src/scripts/seedDatabase.ts",
-    "migrate": "tsx src/scripts/migrateData.ts"
+    "migrate": "tsx src/scripts/migrateData.ts",
+    "delete-all": "tsx src/scripts/deleteAllData.ts"
   },
   "dependencies": {
     "@emotion/react": "11.14.0",

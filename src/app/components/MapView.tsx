@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useRef, Fragment } from "react";
 import {
   MapContainer,
   TileLayer,
@@ -276,45 +276,64 @@ export function MapView({ points: rawPoints, jibes = [] }: MapViewProps) {
             </Marker>
           )}
 
-          {/* Jibe markers */}
+          {/* Jibe paths and markers */}
           {jibes.map((jibe, idx) => {
-            console.log("in jibe", idx);
+            const jibePoints = points.slice(jibe.startIndex, jibe.endIndex + 1);
+            if (jibePoints.length === 0) return null;
 
-            const jibePoint = points[jibe.startIndex];
-            if (!jibePoint) return null;
+            const jibePathCoordinates: [number, number][] = jibePoints.map(
+              (point) => [point.lat, point.lon],
+            );
+
+            const jibeColor = jibe.type === "flying" ? "#ec4899" : "#8b5cf6"; // Pink for flying, purple for regular
+            const jibeStartPoint = points[jibe.startIndex];
+
+            if (!jibeStartPoint) return null;
 
             const icon = jibe.type === "flying" ? flyingJibeIcon : jibeIcon;
             const jibePosition: [number, number] = [
-              jibePoint.lat,
-              jibePoint.lon,
+              jibeStartPoint.lat,
+              jibeStartPoint.lon,
             ];
 
             return (
-              <Marker key={`jibe-${idx}`} position={jibePosition} icon={icon}>
-                <Popup>
-                  <div className="text-xs">
-                    <div>
-                      <strong>
-                        {jibe.type === "flying" ? "Flying Jibe" : "Jibe"}
-                      </strong>
+              <Fragment key={`jibe-${idx}`}>
+                {/* Jibe path */}
+                <Polyline
+                  positions={jibePathCoordinates}
+                  pathOptions={{
+                    color: jibeColor,
+                    weight: 5,
+                    opacity: 0.7,
+                  }}
+                />
+                {/* Jibe marker at start */}
+                <Marker position={jibePosition} icon={icon}>
+                  <Popup>
+                    <div className="text-xs">
+                      <div>
+                        <strong>
+                          {jibe.type === "flying" ? "Flying Jibe" : "Jibe"}
+                        </strong>
+                      </div>
+                      <div>
+                        <strong>Duration:</strong> {jibe.durationSeconds}s
+                      </div>
+                      <div>
+                        <strong>Angle:</strong> {jibe.angleChange.toFixed(1)}°
+                      </div>
+                      <div>
+                        <strong>Speed:</strong> {jibe.minSpeed.toFixed(1)} -{" "}
+                        {jibe.maxSpeed.toFixed(1)} km/h
+                      </div>
+                      <div>
+                        <strong>Avg Speed:</strong> {jibe.avgSpeed.toFixed(1)}{" "}
+                        km/h
+                      </div>
                     </div>
-                    <div>
-                      <strong>Duration:</strong> {jibe.durationSeconds}s
-                    </div>
-                    <div>
-                      <strong>Angle:</strong> {jibe.angleChange.toFixed(1)}°
-                    </div>
-                    <div>
-                      <strong>Speed:</strong> {jibe.minSpeed.toFixed(1)} -{" "}
-                      {jibe.maxSpeed.toFixed(1)} km/h
-                    </div>
-                    <div>
-                      <strong>Avg Speed:</strong> {jibe.avgSpeed.toFixed(1)}{" "}
-                      km/h
-                    </div>
-                  </div>
-                </Popup>
-              </Marker>
+                  </Popup>
+                </Marker>
+              </Fragment>
             );
           })}
 
