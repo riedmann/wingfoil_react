@@ -1,5 +1,15 @@
-import { MapPin, Calendar, Navigation, Trash2 } from "lucide-react";
+import {
+  MapPin,
+  Calendar,
+  Clock,
+  Navigation,
+  Trash2,
+  Activity,
+  TrendingUp,
+  Ruler,
+} from "lucide-react";
 import { Session } from "../../services/firebase";
+import { millisecondsToSeconds } from "../../services/time";
 
 interface TrackListItemProps {
   session: Session;
@@ -9,7 +19,6 @@ interface TrackListItemProps {
     | "duration"
     | "maxSpeed"
     | "avgSpeed"
-    | "flyingPercentage"
     | "name";
   onClick?: () => void;
   onDelete?: () => void;
@@ -22,12 +31,8 @@ function isAvailableLocationValue(value: string | undefined): value is string {
   return normalized.length > 0 && normalized !== "n.a." && normalized !== "n.a";
 }
 
-function formatDistance(km: number | undefined): string {
-  if (!km) return "0 km";
-  return `${km.toFixed(1)} km`;
-}
-
-function formatDuration(seconds: number | undefined): string {
+function formatDuration(milliseconds: number | undefined): string {
+  const seconds = millisecondsToSeconds(milliseconds);
   if (!seconds) return "0m";
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
@@ -35,6 +40,14 @@ function formatDuration(seconds: number | undefined): string {
     return `${hours}h ${minutes}m`;
   }
   return `${minutes}m`;
+}
+
+function formatDistance(kilometers: number | undefined): string {
+  return `${(kilometers || 0).toFixed(1)} km`;
+}
+
+function formatSpeed(speed: number | undefined): string {
+  return `${(speed || 0).toFixed(1)} km/h`;
 }
 
 function formatDate(isoString: string | undefined): string {
@@ -78,97 +91,66 @@ export function TrackListItem({
 }: TrackListItemProps) {
   const location = getLocation(session);
   const primaryPlace = getPrimaryPlace(session);
+  const displayLocation = location === "n.a." ? primaryPlace : location;
   const date = formatDate(session.statistics?.general?.date);
-  const distance = formatDistance(session.statistics?.distance?.total);
   const duration = formatDuration(session.statistics?.general?.totalTime);
-  const maxSpeed = `${(session.statistics?.speed?.max || 0).toFixed(1)} km/h`;
-  const avgSpeed = `${(session.statistics?.speed?.avg || 0).toFixed(1)} km/h`;
-  const flyingPercentage = `${(session.statistics?.flying?.percentage || 0).toFixed(1)}%`;
-  const chipClass = (
-    field:
-      | "distance"
-      | "duration"
-      | "maxSpeed"
-      | "avgSpeed"
-      | "flyingPercentage",
-  ) =>
-    sortedBy === field
-      ? "text-xs text-blue-700 bg-blue-100 px-2 py-1 rounded-md border border-blue-200"
-      : "text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded-md";
+  const averageSpeed = formatSpeed(session.statistics?.speed?.avg);
+  const maxSpeed = formatSpeed(session.statistics?.speed?.max);
+  const distance = formatDistance(session.statistics?.distance?.total);
 
   return (
     <div
       onClick={onClick}
-      className="bg-white rounded-lg p-4 shadow-sm border border-gray-200 hover:shadow-md hover:border-blue-300 transition-all cursor-pointer group"
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-gray-200 bg-white px-3 py-2 hover:border-blue-300 hover:bg-blue-50/30 transition-colors cursor-pointer group"
     >
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex-1 min-w-0">
-          <h3 className="font-semibold text-gray-900 truncate group-hover:text-blue-600 transition-colors">
-            <span className={sortedBy === "name" ? "text-blue-700" : undefined}>
-              {primaryPlace}
-            </span>
-          </h3>
-          <div className="flex flex-col gap-1 mt-2">
-            <div className="flex items-center gap-1.5 text-sm text-gray-600">
-              <MapPin className="size-4 flex-shrink-0" />
-              <span className="truncate">{location}</span>
-            </div>
-            <div
-              className={`flex items-center gap-1.5 text-sm ${
-                sortedBy === "date"
-                  ? "text-blue-700 font-medium"
-                  : "text-gray-600"
-              }`}
-            >
-              <Calendar className="size-4 flex-shrink-0" />
-              <span>{date}</span>
-            </div>
-            <div className="flex flex-wrap gap-2 pt-1">
-              <span className={chipClass("distance")}>
-                Distance:{" "}
-                <span className="font-semibold text-gray-800">{distance}</span>
-              </span>
-              <span className={chipClass("duration")}>
-                Duration:{" "}
-                <span className="font-semibold text-gray-800">{duration}</span>
-              </span>
-              <span className={chipClass("maxSpeed")}>
-                Max:{" "}
-                <span className="font-semibold text-gray-800">{maxSpeed}</span>
-              </span>
-              <span className={chipClass("avgSpeed")}>
-                Avg:{" "}
-                <span className="font-semibold text-gray-800">{avgSpeed}</span>
-              </span>
-              <span className={chipClass("flyingPercentage")}>
-                Flying:{" "}
-                <span className="font-semibold text-gray-800">
-                  {flyingPercentage}
-                </span>
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-col items-end gap-1 text-right">
-          <div className="mt-1 flex items-center gap-2">
-            {onDelete && (
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onDelete();
-                }}
-                disabled={deleting}
-                className="p-1 rounded border border-red-200 text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                aria-label="Delete track"
-              >
-                <Trash2 className="size-4" />
-              </button>
-            )}
-            <Navigation className="size-4 text-gray-400 group-hover:text-blue-600 transition-colors" />
-          </div>
-        </div>
+      <MapPin className="size-4 shrink-0 text-gray-400" />
+      <div className="min-w-0 flex-1 basis-40">
+        <p className="truncate text-sm font-medium text-gray-900 group-hover:text-blue-600">
+          {displayLocation}
+        </p>
+        <p className="flex items-center gap-1 text-xs text-gray-500">
+          <Calendar className="size-3.5" />
+          {date}
+        </p>
+      </div>
+      <div className="grid min-w-[min(100%,22rem)] flex-[2] grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4">
+        <span className="flex items-center gap-1.5 text-xs text-gray-600">
+          <Clock className="size-3.5 shrink-0" />
+          <span className="text-gray-500">Time</span>
+          <strong className="font-medium text-gray-800">{duration}</strong>
+        </span>
+        <span className="flex items-center gap-1.5 text-xs text-gray-600">
+          <Activity className="size-3.5 shrink-0" />
+          <span className="text-gray-500">Avg</span>
+          <strong className="font-medium text-gray-800">{averageSpeed}</strong>
+        </span>
+        <span className="flex items-center gap-1.5 text-xs text-gray-600">
+          <TrendingUp className="size-3.5 shrink-0" />
+          <span className="text-gray-500">Max</span>
+          <strong className="font-medium text-gray-800">{maxSpeed}</strong>
+        </span>
+        <span className="flex items-center gap-1.5 text-xs text-gray-600">
+          <Ruler className="size-3.5 shrink-0" />
+          <span className="text-gray-500">Distance</span>
+          <strong className="font-medium text-gray-800">{distance}</strong>
+        </span>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        {onDelete && (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              onDelete();
+            }}
+            disabled={deleting}
+            className="p-1 rounded text-gray-400 hover:bg-red-50 hover:text-red-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            aria-label="Delete track"
+          >
+            <Trash2 className="size-4" />
+          </button>
+        )}
+        <Navigation className="size-4 text-gray-400 group-hover:text-blue-600 transition-colors" />
       </div>
     </div>
   );

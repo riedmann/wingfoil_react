@@ -5,17 +5,12 @@ import {
   Upload,
   Search,
   Filter,
-  Calendar,
-  MapPin,
-  TrendingUp,
   LogOut,
   BarChart3,
   FileUp,
   Loader2,
-  Clock,
 } from "lucide-react";
 import { TrackListItem } from "../components/TrackListItem";
-import { StatCard } from "../components/StatCard";
 import {
   getAllSessions,
   Session,
@@ -49,6 +44,7 @@ export function Overview() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sessions, setSessions] = useState<Session[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -57,13 +53,7 @@ export function Overview() {
     null,
   );
   const [sortBy, setSortBy] = useState<
-    | "date"
-    | "distance"
-    | "duration"
-    | "maxSpeed"
-    | "avgSpeed"
-    | "flyingPercentage"
-    | "name"
+    "date" | "distance" | "duration" | "maxSpeed" | "avgSpeed" | "name"
   >("date");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -78,11 +68,15 @@ export function Overview() {
       console.log("Overview: Starting to load sessions...");
       try {
         setLoading(true);
+        setLoadError(null);
         const data = await getAllSessions();
         console.log("Overview: Received sessions:", data);
         setSessions(data);
       } catch (error) {
         console.error("Error loading sessions:", error);
+        setLoadError(
+          error instanceof Error ? error.message : "Unable to load sessions.",
+        );
       } finally {
         setLoading(false);
         console.log("Overview: Loading complete");
@@ -90,41 +84,6 @@ export function Overview() {
     }
     loadSessions();
   }, [user, authLoading]);
-
-  // Calculate summary stats (must be before early returns to satisfy Rules of Hooks)
-  const totalTracks = sessions.length;
-  const totalDistance = sessions.reduce((sum, session) => {
-    return sum + (session.statistics?.distance?.total || 0);
-  }, 0);
-
-  const totalTime = sessions.reduce((sum, session) => {
-    return sum + (session.statistics?.general?.totalTime || 0);
-  }, 0);
-
-  // Format time in hours and minutes
-  const formatTotalTime = (seconds: number) => {
-    const hours = Math.floor(seconds / 3600);
-    const minutes = Math.floor((seconds % 3600) / 60);
-    if (hours > 0) {
-      return `${hours}h ${minutes}m`;
-    }
-    return `${minutes}m`;
-  };
-
-  const thisMonthTracks = useMemo(() => {
-    const now = new Date();
-    const currentMonth = now.getMonth();
-    const currentYear = now.getFullYear();
-
-    return sessions.filter((session) => {
-      const dateStr = session.statistics?.general?.date;
-      if (!dateStr) return false;
-      const date = new Date(dateStr);
-      return (
-        date.getFullYear() === currentYear && date.getMonth() === currentMonth
-      );
-    }).length;
-  }, [sessions]);
 
   // Filter sessions based on search
   const filteredSessions = useMemo(() => {
@@ -169,15 +128,14 @@ export function Overview() {
       }
 
       const valueMap: Record<
-        "distance" | "duration" | "maxSpeed" | "avgSpeed" | "flyingPercentage",
+        "distance" | "duration" | "maxSpeed" | "avgSpeed",
         (session: Session) => number
       > = {
         distance: (session) => session.statistics?.distance?.total || 0,
-        duration: (session) => session.statistics?.general?.totalTime || 0,
+        duration: (session) =>
+          millisecondsToSeconds(session.statistics?.general?.totalTime),
         maxSpeed: (session) => session.statistics?.speed?.max || 0,
         avgSpeed: (session) => session.statistics?.speed?.avg || 0,
-        flyingPercentage: (session) =>
-          session.statistics?.flying?.percentage || 0,
       };
 
       const numericSortBy = sortBy as keyof typeof valueMap;
@@ -358,35 +316,6 @@ export function Overview() {
 
       {/* Main Content */}
       <main className="px-6 py-2 flex-1 flex flex-col overflow-hidden ">
-        {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-2 flex-shrink-0">
-          <StatCard
-            icon={MapPin}
-            iconColor="blue"
-            label="Total Tracks"
-            value={totalTracks}
-          />
-          <StatCard
-            icon={TrendingUp}
-            iconColor="green"
-            label="Total Distance"
-            value={totalDistance.toFixed(1)}
-            unit="km"
-          />
-          <StatCard
-            icon={Clock}
-            iconColor="blue"
-            label="Total Time"
-            value={formatTotalTime(totalTime)}
-          />
-          <StatCard
-            icon={Calendar}
-            iconColor="purple"
-            label="This Month"
-            value={thisMonthTracks}
-          />
-        </div>
-
         {/* Search and Filter */}
         <div className="bg-white rounded-lg p-4 border border-gray-200 mb-2 flex-shrink-0">
           <div className="flex flex-col sm:flex-row gap-3">
@@ -413,7 +342,6 @@ export function Overview() {
               <option value="duration">Sort: Duration</option>
               <option value="maxSpeed">Sort: Max Speed</option>
               <option value="avgSpeed">Sort: Avg Speed</option>
-              <option value="flyingPercentage">Sort: Flying %</option>
             </select>
             <select
               value={sortDirection}
@@ -434,16 +362,30 @@ export function Overview() {
 
         {/* Tracks List - Scrollable */}
         <div className="flex-1 overflow-auto">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pb-6">
+          <div className="flex flex-col gap-1.5 pb-6">
             {loading ? (
               <div className="text-center py-12">
                 <p className="text-gray-500">Loading sessions...</p>
+              </div>
+            ) : loadError ? (
+              <div className="text-center py-12">
+                <p className="text-red-600">Could not load sessions.</p>
+                <p className="text-sm text-gray-500 mt-2">{loadError}</p>
               </div>
             ) : filteredSessions.length === 0 ? (
               <div className="text-center py-12">
                 <p className="text-gray-500">
                   No sessions found{searchQuery && " matching your search"}.
                 </p>
+                {!searchQuery && user && (
+                  <div className="mt-3 text-sm text-gray-500">
+                    <p>
+                      Sessions are only visible when their Firestore userId
+                      matches the signed-in account.
+                    </p>
+                    <p className="mt-1">Signed-in UID: {user.uid}</p>
+                  </div>
+                )}
               </div>
             ) : (
               filteredSessions.map((session) => (

@@ -26,6 +26,7 @@ interface Jibe {
 interface MapViewProps {
   points: SessionPoint[];
   jibes?: Jibe[];
+  durationSeconds?: number;
 }
 
 // Fix for default marker icons in React Leaflet
@@ -55,7 +56,11 @@ const currentIcon = createCustomIcon("#f59e0b");
 const jibeIcon = createCustomIcon("#8b5cf6"); // Purple for jibes
 const flyingJibeIcon = createCustomIcon("#ec4899"); // Pink for flying jibes
 
-export function MapView({ points: rawPoints, jibes = [] }: MapViewProps) {
+export function MapView({
+  points: rawPoints,
+  jibes = [],
+  durationSeconds,
+}: MapViewProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const mapRef = useRef<L.Map | null>(null);
 
@@ -189,27 +194,43 @@ export function MapView({ points: rawPoints, jibes = [] }: MapViewProps) {
     return speedKmh.toFixed(1);
   };
 
-  const formatDuration = (currentTime: any): string => {
-    if (!currentTime || points.length === 0) return "0s";
+  const formatDuration = (currentTime: unknown): string => {
+    if (currentTime === undefined || points.length === 0) return "0s";
 
-    const startTime = points[0].time;
-    const currentTimeMs =
-      typeof currentTime === "number"
-        ? currentTime
-        : typeof currentTime === "object" &&
-            typeof (currentTime as any).toDate === "function"
-          ? (currentTime as any).toDate().getTime()
-          : new Date(currentTime).getTime();
-    const startTimeMs =
-      typeof startTime === "number"
-        ? startTime
-        : typeof startTime === "object" &&
-            typeof (startTime as any).toDate === "function"
-          ? (startTime as any).toDate().getTime()
-          : new Date(startTime).getTime();
+    const toSeconds = (time: unknown): number => {
+      if (typeof time === "number") return time / 1000;
+      if (
+        typeof time === "object" &&
+        time !== null &&
+        "toDate" in time &&
+        typeof time.toDate === "function"
+      ) {
+        return time.toDate().getTime() / 1000;
+      }
+      const parsedTime = Date.parse(String(time));
+      return Number.isFinite(parsedTime) ? parsedTime / 1000 : 0;
+    };
 
-    const durationMs = currentTimeMs - startTimeMs;
-    const totalSeconds = Math.floor(durationMs / 1000);
+    const firstPointSeconds = toSeconds(points[0].time);
+    const lastPointSeconds = toSeconds(points[points.length - 1].time);
+    const pointTimeSpan = lastPointSeconds - firstPointSeconds;
+    const timeProgress =
+      pointTimeSpan > 0
+        ? Math.min(
+            1,
+            Math.max(
+              0,
+              (toSeconds(currentTime) - firstPointSeconds) / pointTimeSpan,
+            ),
+          )
+        : points.length > 1
+          ? currentIndex / (points.length - 1)
+          : 0;
+    const totalSeconds = Math.floor(
+      durationSeconds !== undefined
+        ? durationSeconds * timeProgress
+        : toSeconds(currentTime) - firstPointSeconds,
+    );
 
     const hours = Math.floor(totalSeconds / 3600);
     const minutes = Math.floor((totalSeconds % 3600) / 60);

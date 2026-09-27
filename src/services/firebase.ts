@@ -62,16 +62,16 @@ export interface Session {
   statistics: {
     general: {
       date: string; // ISO date string
-      totalTime: number; // in seconds
-      endTime: number; // timestamp in ms
-      startTime: number; // timestamp in ms
+      totalTime: number; // in milliseconds
+      endTime: number; // Unix timestamp in milliseconds
+      startTime: number; // Unix timestamp in milliseconds
     };
     speed: {
       max: number; // in km/h
       avg: number; // in km/h
     };
     flying?: {
-      time: number; // in seconds
+      time: number; // in milliseconds
       percentage: number;
       longestSequence: number;
     };
@@ -125,7 +125,7 @@ export interface SessionPoint {
   lat: number;
   lon: number;
   elevation?: number; // in meters
-  time: number; // timestamp in ms or Timestamp
+  time: number; // Unix timestamp in milliseconds
   speed?: number; // in km/h
   accuracy?: number; // in meters
   index?: number; // order of the point in the track

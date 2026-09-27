@@ -3,7 +3,6 @@ import { useNavigate, useParams, Navigate } from "react-router";
 import {
   Activity,
   Clock,
-  TrendingUp,
   Zap,
   MapPin,
   Timer,
@@ -37,6 +36,7 @@ import {
 } from "../components/ui/dialog";
 import { Button } from "../components/ui/button";
 import { uploadAndAnalyzeGPX } from "../../services/gpxUpload";
+import { millisecondsToSeconds } from "../../services/time";
 
 // Helper functions
 function formatDistance(km: number | undefined): string {
@@ -45,10 +45,20 @@ function formatDistance(km: number | undefined): string {
 }
 
 function formatDuration(seconds: number | undefined): string {
-  if (!seconds) return "0:00";
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  return `${hours}:${minutes.toString().padStart(2, "0")}`;
+  const totalSeconds = Math.max(0, Math.floor(seconds || 0));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const remainingSeconds = totalSeconds % 60;
+  const parts = [
+    hours > 0 ? `${hours}h` : null,
+    minutes > 0 ? `${minutes}m` : null,
+    remainingSeconds > 0 || totalSeconds === 0 ? `${remainingSeconds}s` : null,
+  ].filter(Boolean);
+  return parts.join(" ");
+}
+
+function getSessionDuration(session: Session): number {
+  return millisecondsToSeconds(session.statistics?.general?.totalTime);
 }
 
 function formatSpeed(speedKmh: number | undefined): string {
@@ -312,7 +322,7 @@ export function TrackDetail() {
         <div className="mb-6">
           <div className="flex items-center justify-between mb-2">
             <h2 className="text-2xl font-semibold text-gray-900">
-              {getPrimaryPlace(session)}
+              {session.metadata.name || getPrimaryPlace(session)}
             </h2>
             <div className="flex gap-2">
               <button
@@ -346,8 +356,7 @@ export function TrackDetail() {
           <StatCard
             icon={Clock}
             label="Duration"
-            value={formatDuration(session.statistics?.general?.totalTime)}
-            unit="hrs"
+            value={formatDuration(getSessionDuration(session))}
           />
           <StatCard
             icon={Zap}
@@ -356,38 +365,10 @@ export function TrackDetail() {
             unit="km/h"
           />
           <StatCard
-            icon={TrendingUp}
-            label="Flying Time"
-            value={formatDuration(session.statistics?.flying?.time)}
-            unit="hrs"
-          />
-        </div>
-
-        {/* Additional Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-          <StatCard
             icon={Activity}
             label="Avg Speed"
             value={formatSpeed(session.statistics?.speed?.avg)}
             unit="km/h"
-          />
-          <StatCard
-            icon={TrendingUp}
-            label="Flying %"
-            value={session.statistics?.flying?.percentage?.toFixed(1) || "0"}
-            unit="%"
-          />
-          <StatCard
-            icon={Activity}
-            label="Jibes"
-            value={(session.statistics?.maneuvers?.jibes || 0).toString()}
-            unit=""
-          />
-          <StatCard
-            icon={Activity}
-            label="Data Points"
-            value={points.length.toString()}
-            unit="pts"
           />
         </div>
 
@@ -398,6 +379,7 @@ export function TrackDetail() {
             <MapView
               points={points}
               jibes={session.statistics?.maneuvers?.jibesList}
+              durationSeconds={getSessionDuration(session)}
             />
           </div>
         </div>
