@@ -28,6 +28,7 @@ export async function uploadAndAnalyzeGPX(file: File): Promise<UploadResult> {
 
     const fileContent = normalizeGpxForAnalysis(await file.text(), file.name);
 
+    console.log("analyzing URL", API_ENDPOINT);
     // Send to API for analysis
     const response = await fetch(API_ENDPOINT, {
       method: "POST",
